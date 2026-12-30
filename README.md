@@ -1,8 +1,8 @@
 
 # Autism Spectrum Disorder Screening for Children
 
-A Mathematics of AI data project by Vandana Vinod and Serafima Lebedeva.
-We compare three classifiers that predict ASD traits from screening data.
+A Mathematics of AI data project by Vandana Vinod.
+I compare three classifiers that predict ASD traits from screening data.
 
 ## Dataset
 [Autistic Spectrum Disorder Screening Data for Children](https://doi.org/10.24432/C5659W),
