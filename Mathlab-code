@@ -1,0 +1,63 @@
+% ASD screening in children: SVM, logistic regression, neural network
+% Needs the Statistics and Machine Learning Toolbox (R2021a or later).
+clear; clc; rng(42);
+
+T = readtable("Autism Child data.xlsx", "TextType", "string");
+
+% Label: last column (YES / NO)
+y = double(upper(strip(string(T{:, end}), "both", "'")) == "YES");
+
+% Features. 'result' (sum of A1-A10) is deliberately left out.
+A = zeros(height(T), 10);
+for k = 1:10
+    A(:, k) = str2double(string(T.("A" + k + "_Score")));
+end
+age       = str2double(string(T.age));          % '?' becomes NaN
+gender    = double(lower(string(T.gender)) == "m");
+jaundice  = double(lower(string(T.jundice)) == "yes");
+family    = double(lower(string(T.austim)) == "yes");
+ethnicity = string(T.ethnicity);
+ethnicity(ismissing(ethnicity) | ethnicity == "?") = "Unknown";
+X = [A, age, gender, jaundice, family, grp2idx(categorical(ethnicity))];
+ageCol = 11;
+
+names = ["SVM", "Logistic regression", "Neural network"];
+
+% 80/20 hold-out
+hold80 = cvpartition(y, "Holdout", 0.2);
+[testAcc, preds, yTest] = evaluate(X, y, training(hold80), test(hold80), ageCol);
+
+% 5-fold cross-validation
+folds = cvpartition(y, "KFold", 5);
+cvAcc = zeros(5, 3);
+for f = 1:5
+    cvAcc(f, :) = evaluate(X, y, training(folds, f), test(folds, f), ageCol);
+end
+
+results = table(names', 100*testAcc', 100*mean(cvAcc)', ...
+    'VariableNames', {'Model', 'TestAccuracy', 'CVMeanAccuracy'});
+disp(results);
+
+figure;
+for m = 1:3
+    subplot(1, 3, m);
+    confusionchart(yTest, preds(:, m));
+    title(names(m));
+end
+
+function [acc, preds, yte] = evaluate(X, y, tr, te, ageCol)
+    % Median age from the training rows only
+    X(isnan(X(:, ageCol)), ageCol) = median(X(tr, ageCol), "omitnan");
+    Xtr = X(tr, :);  ytr = y(tr);
+    Xte = X(te, :);  yte = y(te);
+
+    svm = fitcsvm(Xtr, ytr, "KernelFunction", "linear", "Standardize", true);
+    logit = fitglm(Xtr, ytr, "Distribution", "binomial", "Link", "logit");
+    net = fitcnet(Xtr, ytr, "Standardize", true, ...
+        "LayerSizes", [10 5], "Activations", "relu");
+
+    preds = [predict(svm, Xte), ...
+             double(predict(logit, Xte) >= 0.5), ...
+             predict(net, Xte)];
+    acc = mean(preds == yte, 1);
+end
